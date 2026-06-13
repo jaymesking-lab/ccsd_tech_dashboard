@@ -1,0 +1,814 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CCSD Technology Team Dashboard — 2026</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg:#f8f7f4; --surface:#fff; --surface2:#f1f0ec;
+    --border:rgba(0,0,0,0.09); --border-med:rgba(0,0,0,0.14);
+    --text-primary:#1a1917; --text-secondary:#5f5e5a; --text-muted:#9a9892;
+    --green:#1D9E75; --green-bg:#e8f7f1; --green-text:#0a5c42;
+    --blue:#378ADD;  --blue-bg:#e6f1fb;  --blue-text:#185FA5;
+    --amber:#C98A0A; --amber-bg:#fef3d8; --amber-text:#7a4f00;
+    --red:#D84040;   --red-bg:#fdeaea;   --red-text:#8b1f1f;
+    --purple:#6C5FD4;--purple-bg:#eeedfe;--purple-text:#3b308a;
+    --radius:10px; --radius-sm:6px;
+  }
+  body { font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif; background:var(--bg); color:var(--text-primary); font-size:14px; line-height:1.5; min-height:100vh; }
+
+  /* Header */
+  .header { background:var(--surface); border-bottom:1px solid var(--border); padding:1.25rem 2rem; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; position:sticky; top:0; z-index:10; }
+  .header-left { display:flex; align-items:center; gap:14px; }
+  .logo-mark { width:40px; height:40px; border-radius:8px; background:#1a1917; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+  .logo-mark svg { width:22px; height:22px; fill:none; stroke:#f8f7f4; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .header-title { font-size:17px; font-weight:600; }
+  .header-sub { font-size:12px; color:var(--text-muted); margin-top:1px; }
+  .header-right { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  .health-badge { background:var(--amber-bg); color:var(--amber-text); font-size:12px; font-weight:600; padding:5px 14px; border-radius:99px; white-space:nowrap; }
+
+  /* Month selector */
+  .month-selector { display:flex; align-items:center; border:1px solid var(--border-med); border-radius:var(--radius-sm); overflow:hidden; background:var(--surface); }
+  .month-btn { padding:6px 13px; font-size:12px; font-weight:500; color:var(--text-secondary); background:transparent; border:none; cursor:pointer; transition:background .15s,color .15s; white-space:nowrap; }
+  .month-btn:not(:last-child) { border-right:1px solid var(--border); }
+  .month-btn.active { background:#1a1917; color:#f8f7f4; }
+  .month-btn:hover:not(.active) { background:var(--surface2); }
+
+  /* Export button */
+  .export-btn { display:flex; align-items:center; gap:7px; padding:6px 14px; border-radius:var(--radius-sm); font-size:12px; font-weight:500; cursor:pointer; border:1px solid var(--border-med); background:var(--surface); color:var(--text-secondary); transition:background .15s,color .15s; white-space:nowrap; }
+  .export-btn:hover { background:var(--surface2); color:var(--text-primary); }
+  .export-btn svg { width:14px; height:14px; flex-shrink:0; }
+
+  /* Layout */
+  .page { max-width:1100px; margin:0 auto; padding:2rem; }
+  .section-label { font-size:11px; font-weight:600; letter-spacing:.07em; text-transform:uppercase; color:var(--text-muted); margin:2rem 0 1rem; }
+  hr { border:none; border-top:1px solid var(--border); margin:2rem 0; }
+
+  /* Loading / error states */
+  .load-state { text-align:center; padding:4rem 2rem; }
+  .load-spinner { width:36px; height:36px; border:3px solid var(--border-med); border-top-color:#1a1917; border-radius:50%; animation:spin .8s linear infinite; margin:0 auto 1rem; }
+  .load-msg { font-size:14px; color:var(--text-secondary); }
+  .load-sub { font-size:12px; color:var(--text-muted); margin-top:6px; }
+  .error-banner { background:var(--red-bg); border:1px solid rgba(216,64,64,0.2); border-radius:var(--radius); padding:1.25rem 1.5rem; margin-bottom:1.5rem; }
+  .error-banner strong { color:var(--red-text); display:block; margin-bottom:4px; }
+  .error-banner p { font-size:13px; color:var(--text-secondary); }
+  .error-banner code { font-size:11px; background:rgba(0,0,0,0.05); padding:2px 6px; border-radius:3px; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+
+  /* KPI */
+  .kpi-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; }
+  .kpi { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:1rem 1.25rem; }
+  .kpi-label { font-size:11px; color:var(--text-muted); font-weight:500; text-transform:uppercase; letter-spacing:.05em; margin-bottom:6px; }
+  .kpi-value { font-size:28px; font-weight:600; line-height:1; }
+  .kpi-value.amber { color:var(--amber); }
+  .kpi-value.red   { color:var(--red); }
+  .kpi-value.green { color:var(--green); }
+  .kpi-sub { font-size:12px; color:var(--text-muted); margin-top:5px; }
+  .trend-dn { color:var(--red); }
+  .trend-up { color:var(--green); }
+
+  /* Tech cards */
+  .tech-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+  .tech-card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:1.25rem; }
+  .tech-card.flagged { border-left:3px solid var(--red); }
+  .tech-card.caution { border-left:3px solid var(--amber); }
+  .tech-card.good    { border-left:3px solid var(--green); }
+  .tech-header { display:flex; align-items:center; gap:12px; margin-bottom:14px; }
+  .avatar { width:40px; height:40px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:600; flex-shrink:0; }
+  .av-teal   { background:var(--green-bg);  color:var(--green-text); }
+  .av-blue   { background:var(--blue-bg);   color:var(--blue-text); }
+  .av-amber  { background:var(--amber-bg);  color:var(--amber-text); }
+  .av-purple { background:var(--purple-bg); color:var(--purple-text); }
+  .tech-name { font-size:15px; font-weight:600; display:flex; align-items:center; gap:7px; flex-wrap:wrap; }
+  .tech-role { font-size:12px; color:var(--text-muted); }
+  .badge { display:inline-block; font-size:11px; font-weight:500; padding:2px 8px; border-radius:99px; }
+  .badge-green { background:var(--green-bg); color:var(--green-text); }
+  .badge-amber { background:var(--amber-bg); color:var(--amber-text); }
+  .badge-red   { background:var(--red-bg);   color:var(--red-text); }
+  .stat-row { display:flex; justify-content:space-between; align-items:center; font-size:13px; padding:5px 0; border-bottom:1px solid var(--border); }
+  .stat-row:last-of-type { border-bottom:none; }
+  .stat-key { color:var(--text-secondary); }
+  .stat-val { font-weight:500; }
+  .stat-val.green { color:var(--green); }
+  .stat-val.amber { color:var(--amber); }
+  .stat-val.red   { color:var(--red); }
+  .bar-wrap { margin-top:12px; }
+  .bar-label { display:flex; justify-content:space-between; font-size:11px; color:var(--text-muted); margin-bottom:4px; }
+  .bar-track { height:6px; background:var(--surface2); border-radius:3px; overflow:hidden; }
+  .bar-fill  { height:100%; border-radius:3px; transition:width .4s ease; }
+  .flag-list { margin-top:12px; border-top:1px solid var(--border); padding-top:10px; }
+  .flag { display:flex; align-items:flex-start; gap:7px; font-size:12px; color:var(--text-secondary); padding:4px 0; }
+  .flag-dot { width:7px; height:7px; border-radius:50%; flex-shrink:0; margin-top:4px; }
+  .dot-red   { background:var(--red); }
+  .dot-amber { background:var(--amber); }
+  .dot-green { background:var(--green); }
+  .dot-blue  { background:var(--blue); }
+
+  /* Charts */
+  .chart-card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:1.25rem; }
+  .chart-title { font-size:13px; font-weight:600; margin-bottom:4px; }
+  .chart-sub   { font-size:12px; color:var(--text-muted); margin-bottom:14px; }
+  .legend { display:flex; flex-wrap:wrap; gap:14px; margin-bottom:12px; }
+  .legend-item { display:flex; align-items:center; gap:5px; font-size:12px; color:var(--text-secondary); }
+  .legend-swatch { width:10px; height:10px; border-radius:2px; flex-shrink:0; }
+  .chart-wrap { position:relative; width:100%; }
+
+  /* Tasks */
+  .tasks-card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); overflow:hidden; }
+  .tasks-table { width:100%; border-collapse:collapse; font-size:13px; }
+  .tasks-table th { text-align:left; font-size:11px; font-weight:600; letter-spacing:.05em; text-transform:uppercase; color:var(--text-muted); padding:10px 14px; background:var(--surface2); border-bottom:1px solid var(--border); }
+  .tasks-table td { padding:10px 14px; border-bottom:1px solid var(--border); vertical-align:top; }
+  .tasks-table tr:last-child td { border-bottom:none; }
+  .tasks-table tr:hover td { background:var(--surface2); }
+  .pill { display:inline-block; font-size:11px; font-weight:500; padding:2px 9px; border-radius:99px; }
+  .pill-green { background:var(--green-bg); color:var(--green-text); }
+  .pill-amber { background:var(--amber-bg); color:var(--amber-text); }
+  .pill-red   { background:var(--red-bg);   color:var(--red-text); }
+  .pill-blue  { background:var(--blue-bg);  color:var(--blue-text); }
+  .pill-gray  { background:var(--surface2); color:var(--text-muted); }
+
+  /* Health */
+  .health-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+  .health-card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:1.25rem; }
+  .health-row { display:flex; align-items:center; gap:10px; margin-bottom:10px; font-size:13px; }
+  .health-row:last-child { margin-bottom:0; }
+  .health-name  { width:70px; color:var(--text-secondary); flex-shrink:0; }
+  .health-track { flex:1; height:8px; background:var(--surface2); border-radius:4px; overflow:hidden; }
+  .health-fill  { height:100%; border-radius:4px; transition:width .4s ease; }
+  .health-score { width:32px; text-align:right; font-weight:600; font-size:13px; }
+
+  /* AI buttons */
+  .actions-bar { display:flex; gap:10px; flex-wrap:wrap; }
+  .ai-btn { display:flex; align-items:center; gap:8px; padding:10px 18px; border-radius:var(--radius-sm); font-size:13px; font-weight:500; cursor:pointer; border:1px solid var(--border-med); background:var(--surface); color:var(--text-primary); transition:background .15s; }
+  .ai-btn:hover { background:var(--surface2); }
+  .ai-btn:active { transform:scale(0.98); }
+  .ai-btn .ai-icon { width:18px; height:18px; border-radius:4px; background:#1a1917; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+  .ai-btn .ai-icon svg { width:11px; height:11px; fill:none; stroke:#f8f7f4; stroke-width:2; stroke-linecap:round; }
+  .ai-btn.loading { opacity:.6; pointer-events:none; }
+  .ai-btn .spinner { width:14px; height:14px; border:2px solid var(--border-med); border-top-color:#1a1917; border-radius:50%; animation:spin .7s linear infinite; }
+
+  /* Modal */
+  .modal-backdrop { position:fixed; inset:0; background:rgba(0,0,0,0.35); z-index:100; display:flex; align-items:flex-start; justify-content:center; padding:40px 16px; overflow-y:auto; }
+  .modal-backdrop.hidden { display:none; }
+  .modal { background:var(--surface); border-radius:var(--radius); border:1px solid var(--border-med); width:100%; max-width:700px; box-shadow:0 8px 32px rgba(0,0,0,0.12); }
+  .modal-header { display:flex; align-items:center; justify-content:space-between; padding:1.25rem 1.5rem; border-bottom:1px solid var(--border); }
+  .modal-title { font-size:15px; font-weight:600; }
+  .modal-close { background:none; border:none; cursor:pointer; color:var(--text-muted); font-size:20px; padding:2px 6px; border-radius:4px; }
+  .modal-close:hover { background:var(--surface2); color:var(--text-primary); }
+  .modal-body { padding:1.5rem; max-height:65vh; overflow-y:auto; }
+  .modal-body p { font-size:14px; line-height:1.7; color:var(--text-secondary); margin-bottom:1rem; }
+  .modal-body p:last-child { margin-bottom:0; }
+  .modal-body h3 { font-size:14px; font-weight:600; color:var(--text-primary); margin:1.25rem 0 .5rem; }
+  .modal-body h3:first-child { margin-top:0; }
+  .modal-body ul { padding-left:1.25rem; margin-bottom:1rem; }
+  .modal-body ul li { font-size:14px; line-height:1.7; color:var(--text-secondary); margin-bottom:.25rem; }
+  .modal-body strong { color:var(--text-primary); font-weight:600; }
+  .modal-footer { padding:1rem 1.5rem; border-top:1px solid var(--border); display:flex; justify-content:flex-end; gap:8px; }
+  .btn-sec { padding:7px 16px; border-radius:var(--radius-sm); font-size:13px; font-weight:500; cursor:pointer; border:1px solid var(--border-med); background:var(--surface); color:var(--text-primary); }
+  .btn-sec:hover { background:var(--surface2); }
+  .streaming-cursor { display:inline-block; width:2px; height:14px; background:var(--text-primary); animation:blink .7s step-end infinite; vertical-align:text-bottom; margin-left:1px; }
+  @keyframes blink { 50% { opacity:0; } }
+
+  /* Footer */
+  .footer { margin-top:2.5rem; padding-top:1.5rem; border-top:1px solid var(--border); font-size:12px; color:var(--text-muted); display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px; }
+  .print-timestamp { display:none; font-size:11px; color:var(--text-muted); }
+  .last-updated { font-size:11px; color:var(--text-muted); display:flex; align-items:center; gap:5px; }
+  .live-dot { width:6px; height:6px; border-radius:50%; background:var(--green); display:inline-block; }
+
+  /* Print */
+  @media print {
+    @page { margin:1.4cm 1.6cm; size:A4 landscape; }
+    body { background:#fff; font-size:12px; }
+    .header { position:static; border-bottom:1px solid #ddd; padding:.75rem 1.25rem; }
+    .export-btn, .month-selector, .ai-section, .last-updated { display:none !important; }
+    .page { padding:1rem 0; max-width:100%; }
+    .kpi-grid { grid-template-columns:repeat(4,1fr); gap:8px; }
+    .tech-grid, .health-grid { grid-template-columns:repeat(2,1fr); gap:10px; }
+    .tech-card, .chart-card, .tasks-card, .health-card { break-inside:avoid; }
+    .modal-backdrop { display:none !important; }
+    hr { border-top:1px solid #e5e5e5; margin:1.25rem 0; }
+    .print-timestamp { display:block !important; }
+  }
+
+  @media (max-width:680px) {
+    .page { padding:1rem; }
+    .kpi-grid { grid-template-columns:repeat(2,1fr); }
+    .tech-grid, .health-grid { grid-template-columns:1fr; }
+    .header { padding:1rem; }
+    .month-selector { overflow-x:auto; }
+  }
+</style>
+</head>
+<body>
+
+<header class="header">
+  <div class="header-left">
+    <div class="logo-mark">
+      <svg viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+    </div>
+    <div>
+      <div class="header-title">Technology Department — Performance Dashboard</div>
+      <div class="header-sub">Crook County School District &nbsp;·&nbsp; <span id="header-period">Loading…</span></div>
+    </div>
+  </div>
+  <div class="header-right">
+    <div class="month-selector" id="monthSelector"></div>
+    <div class="health-badge" id="healthBadge">Loading…</div>
+    <button class="export-btn" onclick="exportPDF()">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M8 2v8M5 7l3 3 3-3"/><path d="M3 11v1a2 2 0 002 2h6a2 2 0 002-2v-1"/>
+      </svg>
+      Export PDF
+    </button>
+  </div>
+</header>
+
+<main class="page" id="mainPage">
+  <div class="load-state" id="loadState">
+    <div class="load-spinner"></div>
+    <div class="load-msg" id="loadMsg">Loading dashboard…</div>
+    <div class="load-sub" id="loadSub"></div>
+  </div>
+</main>
+
+<!-- AI Output Modal -->
+<div class="modal-backdrop hidden" id="modalBackdrop" onclick="closeModal(event)">
+  <div class="modal" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <div class="modal-title" id="modalTitle"></div>
+      <button class="modal-close" onclick="closeModal()">×</button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+    <div class="modal-footer">
+      <button class="btn-sec" onclick="copyModal()">Copy to clipboard</button>
+      <button class="btn-sec" onclick="closeModal()" style="background:var(--surface2)">Close</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── CONFIGURATION ────────────────────────────────────────────
+// Paste your Apps Script Web App URL here after deploying.
+// Leave as-is to use the built-in fallback data (good for testing).
+const APPS_SCRIPT_URL = https://script.google.com/macros/s/AKfycbxQC2qLRfcgQ16NyTJpvprEoDLEN7CQDZHRSpIZWAI0s5F1SnBnI5OEL_81tjD62GAi/exec;
+
+// ── TECH CONFIG (display metadata, not data) ─────────────────
+const TECH_META = {
+  darryl: { initials:'DK', avClass:'av-teal',   color:'#1D9E75' },
+  chris:  { initials:'CB', avClass:'av-amber',  color:'#C98A0A' },
+  justin: { initials:'JF', avClass:'av-purple', color:'#6C5FD4' },
+  scott:  { initials:'SS', avClass:'av-blue',   color:'#378ADD' }
+};
+
+// Health score computation weights
+const WEIGHTS = { tickets:0.35, compliance:0.35, tasks:0.20, trend:0.10 };
+
+// ── FALLBACK DATA (used when APPS_SCRIPT_URL not yet set) ────
+const FALLBACK = {
+  generated: new Date().toISOString(),
+  periods: ['Jan–Feb 2026', 'April 2026', 'May 2026'],
+  periodData: [
+    {
+      label:'Jan–Feb 2026', totalTickets:193, deptCompliance:72, avgFirstReply:342, openTasks:0,
+      techs:{
+        darryl:{ name:'Darryl Kelley', tickets:67, firstReply:94,  resolution:121,  complianceRate:100, violations:[] },
+        scott: { name:'Scott Snowden', tickets:41, firstReply:257, resolution:29.2, complianceRate:100, violations:[] },
+        chris: { name:'Chris Belz',    tickets:36, firstReply:773, resolution:198,  complianceRate:60,  violations:[{ticket:'multiple',note:'First-reply threshold exceeded multiple times'}] },
+        justin:{ name:'Justin Fisher', tickets:49, firstReply:243, resolution:41.6, complianceRate:55,  violations:[{ticket:'multiple',note:'Notation failures and first-reply violations'}] }
+      }
+    },
+    {
+      label:'April 2026', totalTickets:218, deptCompliance:66, avgFirstReply:3, openTasks:1,
+      techs:{
+        darryl:{ name:'Darryl Kelley', tickets:108, firstReply:2,  resolution:0.2, complianceRate:100, violations:[] },
+        scott: { name:'Scott Snowden', tickets:31,  firstReply:4,  resolution:0.4, complianceRate:100, violations:[] },
+        chris: { name:'Chris Belz',    tickets:32,  firstReply:4,  resolution:2,   complianceRate:60,  violations:[{ticket:'7491',note:'First response exceeded 30-min threshold'},{ticket:'7480',note:'First response exceeded 30-min threshold'},{ticket:'7450',note:'Resolution not communicated to user'}] },
+        justin:{ name:'Justin Fisher', tickets:47,  firstReply:29, resolution:1.9, complianceRate:60,  violations:[{ticket:'7388',note:'First response exceeded 30-min threshold'},{ticket:'7395',note:'Missing underlying issue and resolution steps'},{ticket:'7651',note:'Incorrect resolution steps provided'}] }
+      }
+    },
+    {
+      label:'May 2026', totalTickets:166, deptCompliance:66, avgFirstReply:16, openTasks:4,
+      techs:{
+        darryl:{ name:'Darryl Kelley', tickets:76, firstReply:5,  resolution:0.4, complianceRate:100, violations:[] },
+        scott: { name:'Scott Snowden', tickets:31, firstReply:9,  resolution:1.7, complianceRate:100, violations:[] },
+        chris: { name:'Chris Belz',    tickets:20, firstReply:24, resolution:5.7, complianceRate:65,  violations:[{ticket:'7590',note:'First response exceeded 30-min threshold'},{ticket:'7806',note:'Incomplete notation — document all actions and resolutions'}] },
+        justin:{ name:'Justin Fisher', tickets:39, firstReply:25, resolution:6.2, complianceRate:65,  violations:[{ticket:'7650',note:'Battery issue reported; no remediation completed'},{ticket:'7742',note:'First response exceeded 30-min threshold'},{ticket:'7716',note:'Improper ticket assignment — logged in Policy Deviation record'}] }
+      }
+    }
+  ],
+  tasks:[
+    {tech:'Justin',job:'Three iPads delivered to CRE',assigned:'5/27',deadline:'5/29',complete:'',status:'Overdue'},
+    {tech:'Justin',job:'Create 5 tech documentation articles/week',assigned:'4/29',deadline:'Ongoing',complete:'',status:'Behind'},
+    {tech:'Justin',job:'Archive user files to Google Drive (15–20/wk)',assigned:'4/29',deadline:'Ongoing',complete:'',status:'Behind'},
+    {tech:'Justin',job:'PDQ Connect/Deploy consolidation',assigned:'6/11',deadline:'TBD',complete:'',status:'In progress'},
+    {tech:'Chris', job:'Synergy User Group Refocus (26–27 school year)',assigned:'5/27',deadline:'8/17',complete:'',status:'In progress'},
+    {tech:'Scotty',job:'BBE Chromebook Audit',assigned:'6/15',deadline:'TBD',complete:'',status:'In progress'},
+    {tech:'Darryl',job:'',assigned:'',deadline:'',complete:'',status:'none'}
+  ],
+  deviations:[{ticket:'7716',tech:'Justin',reason:'Improper ticket assignment'}]
+};
+
+// ── STATE ────────────────────────────────────────────────────
+let STATE = { data:null, currentIdx:0, volChart:null, compChart:null };
+
+// ── BOOT ─────────────────────────────────────────────────────
+window.addEventListener('DOMContentLoaded', () => {
+  const configured = APPS_SCRIPT_URL && APPS_SCRIPT_URL !== 'PASTE_YOUR_APPS_SCRIPT_URL_HERE';
+  if (configured) {
+    document.getElementById('loadMsg').textContent = 'Connecting to Google Drive…';
+    document.getElementById('loadSub').textContent = 'Pulling latest ticket reports and work tracker';
+  }
+  loadData();
+});
+
+async function loadData() {
+  const configured = APPS_SCRIPT_URL && APPS_SCRIPT_URL !== 'PASTE_YOUR_APPS_SCRIPT_URL_HERE';
+
+  // No URL set — skip network entirely, load fallback immediately
+  if (!configured) {
+    initDashboard(FALLBACK, true);
+    return;
+  }
+
+  // URL is set — try live fetch with 8-second timeout
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+  try {
+    const res = await fetch(APPS_SCRIPT_URL, { signal: controller.signal });
+    clearTimeout(timer);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const json = await res.json();
+    initDashboard(json, false);
+  } catch(err) {
+    clearTimeout(timer);
+    const msg = err.name === 'AbortError' ? 'Request timed out (8 s)' : err.message;
+    console.warn('Live fetch failed:', msg, '— falling back to sample data.');
+    initDashboard(FALLBACK, true);
+    showFetchWarning(msg);
+  }
+}
+
+function showFetchWarning(msg) {
+  const page = document.getElementById('mainPage');
+  const banner = document.createElement('div');
+  banner.className = 'error-banner';
+  banner.innerHTML = `<strong>Could not reach Google Drive — showing cached data</strong>
+    <p>Configure your Apps Script URL in the HTML file, or check that the deployment is accessible.<br>
+    Error: <code>${msg}</code></p>`;
+  page.insertBefore(banner, page.firstChild);
+}
+
+// ── INIT ─────────────────────────────────────────────────────
+function initDashboard(data, isFallback) {
+  STATE.data = data;
+  STATE.currentIdx = data.periodData.length - 1; // default to most recent
+
+  // Build month buttons
+  const sel = document.getElementById('monthSelector');
+  sel.innerHTML = data.periods.map((p, i) =>
+    `<button class="month-btn ${i === STATE.currentIdx ? 'active' : ''}" onclick="setMonth(${i})">${shortLabel(p)}</button>`
+  ).join('');
+
+  // Remove load state, build page
+  document.getElementById('loadState').remove();
+  buildPageStructure();
+  renderPeriod(STATE.currentIdx);
+
+  // Last-updated line in footer
+  const ts = isFallback ? 'Fallback data' : new Date(data.generated).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+  document.getElementById('lastUpdated').innerHTML =
+    `<span class="live-dot" ${isFallback ? 'style="background:var(--amber)"' : ''}></span> ${isFallback ? 'Sample data' : 'Live · Updated ' + ts}`;
+}
+
+function shortLabel(p) {
+  return p.replace(' 2026','').replace(' 2027','');
+}
+
+// ── BUILD STATIC PAGE STRUCTURE ──────────────────────────────
+function buildPageStructure() {
+  document.getElementById('mainPage').innerHTML = `
+    <div class="section-label">Department overview</div>
+    <div class="kpi-grid">
+      <div class="kpi"><div class="kpi-label">Tickets closed</div><div class="kpi-value" id="kpi-tickets">—</div><div class="kpi-sub" id="kpi-tickets-sub"></div></div>
+      <div class="kpi"><div class="kpi-label">Dept compliance</div><div class="kpi-value amber" id="kpi-compliance">—</div><div class="kpi-sub" id="kpi-compliance-sub"></div></div>
+      <div class="kpi"><div class="kpi-label">Avg first response</div><div class="kpi-value amber" id="kpi-response">—</div><div class="kpi-sub">Department average, all techs</div></div>
+      <div class="kpi"><div class="kpi-label">Open / overdue tasks</div><div class="kpi-value" id="kpi-tasks">—</div><div class="kpi-sub" id="kpi-tasks-sub"></div></div>
+    </div>
+
+    <div class="section-label">Technician performance — <span id="techPeriodLabel"></span></div>
+    <div class="tech-grid" id="techGrid"></div>
+    <hr>
+
+    <div class="section-label">Trends — all periods</div>
+    <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;">
+      <div class="chart-card">
+        <div class="chart-title">Monthly ticket volume</div>
+        <div class="chart-sub">Tickets solved per technician per period</div>
+        <div class="legend">
+          <span class="legend-item"><span class="legend-swatch" style="background:#1D9E75"></span>Darryl</span>
+          <span class="legend-item"><span class="legend-swatch" style="background:#378ADD"></span>Scott</span>
+          <span class="legend-item"><span class="legend-swatch" style="background:#C98A0A"></span>Chris</span>
+          <span class="legend-item"><span class="legend-swatch" style="background:#6C5FD4"></span>Justin</span>
+        </div>
+        <div class="chart-wrap" style="height:220px;"><canvas id="volChart" role="img" aria-label="Ticket volume per technician over time"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Policy compliance rate</div>
+        <div class="chart-sub">% of reviewed tickets meeting all policy standards</div>
+        <div class="legend">
+          <span class="legend-item"><span class="legend-swatch" style="background:#1D9E75"></span>Darryl</span>
+          <span class="legend-item"><span class="legend-swatch" style="background:#378ADD;border:1.5px dashed #185FA5"></span>Scott</span>
+          <span class="legend-item"><span class="legend-swatch" style="background:#C98A0A"></span>Chris</span>
+          <span class="legend-item"><span class="legend-swatch" style="background:#6C5FD4"></span>Justin</span>
+        </div>
+        <div class="chart-wrap" style="height:220px;"><canvas id="compChart" role="img" aria-label="Policy compliance rate per technician over time"></canvas></div>
+      </div>
+    </div>
+    <hr>
+
+    <div class="section-label">Open &amp; overdue work assignments</div>
+    <div class="tasks-card">
+      <table class="tasks-table">
+        <thead><tr><th>Technician</th><th>Task</th><th>Assigned</th><th>Deadline</th><th>Status</th></tr></thead>
+        <tbody id="tasksBody"></tbody>
+      </table>
+    </div>
+    <hr>
+
+    <div class="section-label">Department health scores</div>
+    <div class="health-grid">
+      <div class="health-card">
+        <div style="font-size:13px;font-weight:600;margin-bottom:14px">Individual scores</div>
+        <div id="healthBars"></div>
+      </div>
+      <div class="health-card">
+        <div style="font-size:13px;font-weight:600;margin-bottom:14px">Score methodology</div>
+        <div style="font-size:13px;color:var(--text-secondary);line-height:1.7">
+          <div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border)"><span>Ticket volume &amp; velocity</span><strong style="color:var(--text-primary)">35%</strong></div>
+          <div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border)"><span>Policy compliance rate</span><strong style="color:var(--text-primary)">35%</strong></div>
+          <div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border)"><span>Task completion rate</span><strong style="color:var(--text-primary)">20%</strong></div>
+          <div style="display:flex;justify-content:space-between;padding:5px 0"><span>Month-over-month trend</span><strong style="color:var(--text-primary)">10%</strong></div>
+          <div id="healthSummaryBox" style="margin-top:12px;padding:10px;background:var(--surface2);border-radius:var(--radius-sm);font-size:12px;"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="ai-section">
+      <div class="section-label" style="margin-top:2rem">AI-powered management tools</div>
+      <div class="actions-bar">
+        <button class="ai-btn" id="btn-exec"       onclick="runAI('exec')"><div class="ai-icon"><svg viewBox="0 0 12 12"><path d="M6 1v10M1 6h10"/></svg></div>Generate executive summary</button>
+        <button class="ai-btn" id="btn-actions"    onclick="runAI('actions')"><div class="ai-icon"><svg viewBox="0 0 12 12"><polyline points="2,4 6,8 10,4"/></svg></div>Priority actions this week</button>
+        <button class="ai-btn" id="btn-pip-justin" onclick="runAI('pip-justin')"><div class="ai-icon"><svg viewBox="0 0 12 12"><rect x="2" y="2" width="8" height="8" rx="1"/><line x1="4" y1="5" x2="8" y2="5"/><line x1="4" y1="7" x2="7" y2="7"/></svg></div>Justin Fisher — PIP outline</button>
+        <button class="ai-btn" id="btn-pip-chris"  onclick="runAI('pip-chris')"><div class="ai-icon"><svg viewBox="0 0 12 12"><rect x="2" y="2" width="8" height="8" rx="1"/><line x1="4" y1="5" x2="8" y2="5"/><line x1="4" y1="7" x2="7" y2="7"/></svg></div>Chris Belz — PIP outline</button>
+      </div>
+    </div>
+
+    <div class="footer">
+      <span>Crook County School District — Technology Department</span>
+      <div style="display:flex;flex-direction:column;align-items:flex-end;gap:3px">
+        <span>Source: Google Drive ticket reports, work tracker, policy deviation log</span>
+        <span class="last-updated" id="lastUpdated"></span>
+        <div class="print-timestamp" id="printTimestamp"></div>
+      </div>
+    </div>
+  `;
+  buildCharts();
+  renderTasks();
+}
+
+// ── RENDER PERIOD ────────────────────────────────────────────
+function renderPeriod(idx) {
+  STATE.currentIdx = idx;
+  const pd = STATE.data.periodData[idx];
+  const prevPd = idx > 0 ? STATE.data.periodData[idx - 1] : null;
+
+  // Update month buttons
+  document.querySelectorAll('.month-btn').forEach((b,i) => b.classList.toggle('active', i === idx));
+  document.getElementById('header-period').textContent = pd.label;
+  document.getElementById('techPeriodLabel').textContent = pd.label;
+
+  // KPIs
+  document.getElementById('kpi-tickets').textContent = pd.totalTickets;
+  if (prevPd) {
+    const diff = pd.totalTickets - prevPd.totalTickets;
+    const pct  = Math.abs(Math.round((diff / prevPd.totalTickets) * 100));
+    document.getElementById('kpi-tickets-sub').innerHTML =
+      diff < 0 ? `<span class="trend-dn">↓ ${pct}%</span> vs ${shortLabel(prevPd.label)}`
+               : diff > 0 ? `<span class="trend-up">↑ ${pct}%</span> vs ${shortLabel(prevPd.label)}`
+               : `No change vs ${shortLabel(prevPd.label)}`;
+  }
+  const compEl = document.getElementById('kpi-compliance');
+  compEl.textContent = pd.deptCompliance + '%';
+  compEl.className = 'kpi-value ' + (pd.deptCompliance >= 90 ? 'green' : pd.deptCompliance >= 70 ? 'amber' : 'red');
+
+  const respEl = document.getElementById('kpi-response');
+  respEl.textContent = pd.avgFirstReply + ' min';
+  respEl.className = 'kpi-value ' + (pd.avgFirstReply <= 10 ? 'green' : pd.avgFirstReply <= 30 ? 'amber' : 'red');
+
+  const openTasks = STATE.data.tasks.filter(t => t.status !== 'Complete' && t.status !== 'none').length;
+  const overdue   = STATE.data.tasks.filter(t => t.status === 'Overdue').length;
+  const tasksEl   = document.getElementById('kpi-tasks');
+  tasksEl.textContent = openTasks;
+  tasksEl.className = 'kpi-value ' + (overdue > 0 ? 'red' : openTasks > 2 ? 'amber' : 'green');
+  document.getElementById('kpi-tasks-sub').textContent = overdue > 0 ? overdue + ' overdue' : 'all on track';
+
+  // Tech cards
+  renderTechCards(pd, prevPd);
+
+  // Health
+  renderHealth(pd, prevPd);
+
+  // Health badge
+  const scores = computeHealthScores(pd, prevPd);
+  const avg = Math.round(Object.values(scores).reduce((a,b)=>a+b,0) / Object.keys(scores).length);
+  document.getElementById('healthBadge').textContent = `Dept health: ${avg} / 100`;
+}
+
+// ── TECH CARDS ───────────────────────────────────────────────
+function renderTechCards(pd, prevPd) {
+  const order = ['darryl','scott','chris','justin'];
+  const grid = document.getElementById('techGrid');
+  grid.innerHTML = order.map(key => {
+    const t = pd.techs[key];
+    if (!t) return '';
+    const meta = TECH_META[key];
+    const prev = prevPd && prevPd.techs[key];
+    const vCount = t.violations ? t.violations.length : 0;
+
+    // Card class
+    const cardClass = vCount === 0 && t.complianceRate === 100 ? 'good'
+                    : vCount <= 2 || t.complianceRate >= 70    ? 'caution'
+                    : 'flagged';
+    const badgeClass  = cardClass === 'good' ? 'badge-green' : cardClass === 'caution' ? 'badge-amber' : 'badge-red';
+    const badgeLabel  = cardClass === 'good' ? 'Compliant' : cardClass === 'caution' ? 'Needs attention' : 'High risk';
+
+    // Trend arrow
+    let trendHtml = '';
+    if (prev) {
+      const d = t.tickets - prev.tickets;
+      trendHtml = d > 0 ? `<small class="trend-up" style="font-weight:400"> ↑ from ${prev.tickets}</small>`
+                : d < 0 ? `<small class="trend-dn" style="font-weight:400"> ↓ from ${prev.tickets}</small>`
+                : `<small style="font-weight:400;color:var(--text-muted)"> → same</small>`;
+    }
+
+    const compClass = t.complianceRate === 100 ? 'green' : t.complianceRate >= 70 ? 'amber' : 'red';
+    const violClass = vCount === 0 ? 'green' : vCount <= 2 ? 'amber' : 'red';
+
+    // Workload share
+    const total = Object.values(pd.techs).reduce((s, x) => s + (x ? x.tickets : 0), 0);
+    const wl    = total > 0 ? Math.round((t.tickets / total) * 100) : 0;
+
+    // Flags from live violations
+    const flagsHtml = vCount > 0
+      ? t.violations.slice(0,4).map(v =>
+          `<div class="flag"><div class="flag-dot dot-red"></div><span>Ticket #${v.ticket} — ${v.note}</span></div>`
+        ).join('')
+      : `<div class="flag"><div class="flag-dot dot-green"></div><span>No policy violations recorded this period</span></div>`;
+
+    return `<div class="tech-card ${cardClass}">
+      <div class="tech-header">
+        <div class="avatar ${meta.avClass}">${meta.initials}</div>
+        <div>
+          <div class="tech-name">${t.name} <span class="badge ${badgeClass}">${badgeLabel}</span></div>
+          <div class="tech-role">${key === 'justin' ? 'Technician II' : 'Technician I'}</div>
+        </div>
+      </div>
+      <div class="stat-row"><span class="stat-key">Tickets solved</span><span class="stat-val">${t.tickets}${trendHtml}</span></div>
+      <div class="stat-row"><span class="stat-key">Avg first response</span><span class="stat-val">${t.firstReply} min</span></div>
+      <div class="stat-row"><span class="stat-key">Avg resolution time</span><span class="stat-val">${t.resolution} hrs</span></div>
+      <div class="stat-row"><span class="stat-key">Policy adherence</span><span class="stat-val ${compClass}">${t.complianceRate}%</span></div>
+      <div class="stat-row"><span class="stat-key">Violations this period</span><span class="stat-val ${violClass}">${vCount === 0 ? 'None' : vCount}</span></div>
+      <div class="bar-wrap">
+        <div class="bar-label"><span>Workload share</span><span>${wl}%</span></div>
+        <div class="bar-track"><div class="bar-fill" style="width:${wl}%;background:${meta.color}"></div></div>
+      </div>
+      <div class="flag-list">${flagsHtml}</div>
+    </div>`;
+  }).join('');
+}
+
+// ── HEALTH ───────────────────────────────────────────────────
+function computeHealthScores(pd, prevPd) {
+  const order = ['darryl','scott','chris','justin'];
+  const maxTickets = Math.max(...order.map(k => pd.techs[k] ? pd.techs[k].tickets : 0), 1);
+  const scores = {};
+  order.forEach(key => {
+    const t = pd.techs[key];
+    if (!t) return;
+    const ticketScore = Math.round((t.tickets / maxTickets) * 100);
+    const compScore   = t.complianceRate;
+    const taskScore   = 80; // baseline; refined when task data per-tech is rich
+    const prev = prevPd && prevPd.techs[key];
+    const trendScore  = prev
+      ? (t.complianceRate >= prev.complianceRate ? 80 : 60)
+      : 70;
+    scores[key] = Math.round(
+      ticketScore * WEIGHTS.tickets +
+      compScore   * WEIGHTS.compliance +
+      taskScore   * WEIGHTS.tasks +
+      trendScore  * WEIGHTS.trend
+    );
+  });
+  return scores;
+}
+
+function renderHealth(pd, prevPd) {
+  const scores = computeHealthScores(pd, prevPd);
+  const order  = ['darryl','scott','chris','justin'];
+  const colors = { darryl:'#1D9E75', scott:'#378ADD', chris:'#C98A0A', justin:'#6C5FD4' };
+  document.getElementById('healthBars').innerHTML = order.map(key => {
+    const t = pd.techs[key];
+    if (!t) return '';
+    const s = scores[key];
+    return `<div class="health-row">
+      <div class="health-name">${t.name.split(' ')[0]}</div>
+      <div class="health-track"><div class="health-fill" style="width:${s}%;background:${colors[key]}"></div></div>
+      <div class="health-score" style="color:${colors[key]}">${s}</div>
+    </div>`;
+  }).join('');
+
+  const avg = Math.round(Object.values(scores).reduce((a,b)=>a+b,0) / Object.keys(scores).length);
+  const topPerformer = order.reduce((best, k) => scores[k] > (scores[best]||0) ? k : best, order[0]);
+  const riskTechs = order.filter(k => scores[k] < 65).map(k => pd.techs[k] && pd.techs[k].name.split(' ')[0]).filter(Boolean);
+  document.getElementById('healthSummaryBox').innerHTML =
+    `<strong>Department average: ${avg} / 100</strong><br>` +
+    (riskTechs.length > 0 ? `${riskTechs.join(' and ')} represent the primary risk concentration this period.` : 'Team is performing well across all metrics.');
+}
+
+// ── CHARTS ───────────────────────────────────────────────────
+function buildCharts() {
+  const data = STATE.data;
+  const labels = data.periods.map(p => shortLabel(p));
+  const techKeys = ['darryl','scott','chris','justin'];
+  const colors   = { darryl:'#1D9E75', scott:'#378ADD', chris:'#C98A0A', justin:'#6C5FD4' };
+  const opts = { responsive:true, maintainAspectRatio:false, plugins:{ legend:{ display:false } } };
+
+  const ticketSets = techKeys.map(k => ({
+    label: k,
+    data: data.periodData.map(pd => pd.techs[k] ? pd.techs[k].tickets : 0),
+    backgroundColor: colors[k]
+  }));
+  STATE.volChart = new Chart(document.getElementById('volChart'), {
+    type:'bar', data:{ labels, datasets:ticketSets },
+    options:{ ...opts, scales:{
+      x:{ ticks:{ color:'#9a9892', font:{size:12} }, grid:{ display:false } },
+      y:{ ticks:{ color:'#9a9892', font:{size:11}, stepSize:20 }, grid:{ color:'rgba(0,0,0,0.06)' }, beginAtZero:true }
+    }}
+  });
+
+  const compSets = techKeys.map((k,i) => ({
+    label: k,
+    data: data.periodData.map(pd => pd.techs[k] ? pd.techs[k].complianceRate : null),
+    borderColor: colors[k],
+    pointRadius:5, tension:0.3, fill:false,
+    borderDash: k === 'scott' ? [5,3] : []
+  }));
+  STATE.compChart = new Chart(document.getElementById('compChart'), {
+    type:'line', data:{ labels, datasets:compSets },
+    options:{ ...opts, scales:{
+      x:{ ticks:{ color:'#9a9892', font:{size:12} }, grid:{ display:false } },
+      y:{ min:40, max:105, ticks:{ color:'#9a9892', font:{size:11}, callback:v=>v+'%' }, grid:{ color:'rgba(0,0,0,0.06)' } }
+    }}
+  });
+}
+
+// ── TASKS TABLE ──────────────────────────────────────────────
+function renderTasks() {
+  const tasks = STATE.data.tasks;
+  const pillMap = { 'Overdue':'pill-red', 'Behind':'pill-amber', 'In progress':'pill-blue', 'Complete':'pill-green', 'none':'pill-gray' };
+  const labelMap = { 'Overdue':'Overdue', 'Behind':'Behind pace', 'In progress':'In progress', 'Complete':'Complete', 'none':'—' };
+  document.getElementById('tasksBody').innerHTML = tasks.map(t => {
+    if (t.status === 'none') return `<tr><td style="font-weight:600">${t.tech}</td><td style="color:var(--text-muted);font-style:italic" colspan="4">No tasks logged this period</td></tr>`;
+    return `<tr>
+      <td style="font-weight:600">${t.tech}</td>
+      <td>${t.job}</td>
+      <td>${t.assigned||'—'}</td>
+      <td>${t.deadline||'—'}</td>
+      <td><span class="pill ${pillMap[t.status]||'pill-gray'}">${labelMap[t.status]||t.status}</span></td>
+    </tr>`;
+  }).join('');
+}
+
+// ── MONTH SWITCH ─────────────────────────────────────────────
+function setMonth(idx) {
+  renderPeriod(idx);
+}
+
+// ── AI BUTTONS ───────────────────────────────────────────────
+function buildPrompt(type) {
+  const pd = STATE.data.periodData[STATE.currentIdx];
+  const period = pd.label;
+  const techLines = ['darryl','scott','chris','justin'].map(k => {
+    const t = pd.techs[k];
+    if (!t) return '';
+    const v = t.violations ? t.violations.length : 0;
+    return `- ${t.name}: ${t.tickets} tickets, ${t.firstReply}-min first reply, ${t.resolution}-hr resolution, ${t.complianceRate}% compliance, ${v} violation${v!==1?'s':''}`;
+  }).join('\n');
+
+  const openTasks = STATE.data.tasks.filter(t=>t.status!=='Complete'&&t.status!=='none')
+    .map(t=>`- ${t.tech}: ${t.job} (${t.status})`).join('\n');
+
+  const base = `You are a Technology Management Analyst for Crook County School District.
+Period: ${period}
+Total tickets: ${pd.totalTickets} | Dept compliance: ${pd.deptCompliance}% | Avg first reply: ${pd.avgFirstReply} min
+
+TECHNICIAN DATA:
+${techLines}
+
+OPEN/OVERDUE TASKS:
+${openTasks || 'None'}`;
+
+  if (type === 'exec') return {
+    title: `Executive Summary — ${period}`,
+    prompt: base + `\n\nGenerate a concise executive-level summary. Include: Top Successes, Major Concerns, Recommended Actions, Overall Department Assessment. Under 400 words. Management-ready.`
+  };
+  if (type === 'actions') return {
+    title: `Priority Actions — ${period}`,
+    prompt: base + `\n\nProvide the top 5 prioritized management actions for this week. Each action: what to do, who owns it, why it matters. Be specific and direct.`
+  };
+  if (type === 'pip-justin') {
+    const jt = pd.techs.justin;
+    const jv = jt && jt.violations ? jt.violations.map(v=>`Ticket #${v.ticket}: ${v.note}`).join('\n') : '';
+    return { title: 'Performance Improvement Plan — Justin Fisher',
+      prompt: base + `\n\nJustin Fisher specific violations:\n${jv}\n\nCreate a structured PIP outline: Purpose, Duration, Performance Standards, Measurable Goals with deadlines, Check-in Schedule, Consequences, Support Offered. Professional and fair.`
+    };
+  }
+  if (type === 'pip-chris') {
+    const ct = pd.techs.chris;
+    const cv = ct && ct.violations ? ct.violations.map(v=>`Ticket #${v.ticket}: ${v.note}`).join('\n') : '';
+    return { title: 'Performance Improvement Plan — Chris Belz',
+      prompt: base + `\n\nChris Belz specific violations:\n${cv}\n\nCreate a structured PIP outline: Purpose, Duration, Performance Standards, Measurable Goals, Check-in Schedule, Consequences, Support Offered. Acknowledge mixed record and any strengths.`
+    };
+  }
+}
+
+async function runAI(type) {
+  const cfg = buildPrompt(type);
+  const btn = document.getElementById('btn-' + type);
+  document.getElementById('modalTitle').textContent = cfg.title;
+  document.getElementById('modalBody').innerHTML = '<span class="streaming-cursor"></span>';
+  document.getElementById('modalBackdrop').classList.remove('hidden');
+  btn.classList.add('loading');
+  btn.innerHTML = `<div class="spinner"></div> Generating…`;
+
+  try {
+    const resp = await fetch('https://api.anthropic.com/v1/messages', {
+      method:'POST',
+      headers:{ 'Content-Type':'application/json' },
+      body: JSON.stringify({ model:'claude-sonnet-4-6', max_tokens:1000, stream:true, messages:[{ role:'user', content:cfg.prompt }] })
+    });
+    if (!resp.ok) throw new Error('API ' + resp.status);
+    const body = document.getElementById('modalBody');
+    body.innerHTML = '';
+    let full = '', buf = '';
+    const reader = resp.body.getReader();
+    const dec = new TextDecoder();
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream:true });
+      const lines = buf.split('\n');
+      buf = lines.pop();
+      for (const line of lines) {
+        if (!line.startsWith('data: ')) continue;
+        const d = line.slice(6).trim();
+        if (d === '[DONE]') break;
+        try { const ev = JSON.parse(d); if (ev.type==='content_block_delta'&&ev.delta?.text) { full+=ev.delta.text; body.innerHTML=renderMD(full)+'<span class="streaming-cursor"></span>'; body.scrollTop=body.scrollHeight; } } catch{}
+      }
+    }
+    body.innerHTML = renderMD(full);
+  } catch(err) {
+    document.getElementById('modalBody').innerHTML = `<div style="color:var(--red-text);background:var(--red-bg);padding:12px;border-radius:6px;font-size:13px">Could not generate: ${err.message}</div>`;
+  } finally {
+    btn.classList.remove('loading');
+    const icons = { 'exec':'<path d="M6 1v10M1 6h10"/>', 'actions':'<polyline points="2,4 6,8 10,4"/>', 'pip-justin':'<rect x="2" y="2" width="8" height="8" rx="1"/><line x1="4" y1="5" x2="8" y2="5"/><line x1="4" y1="7" x2="7" y2="7"/>', 'pip-chris':'<rect x="2" y="2" width="8" height="8" rx="1"/><line x1="4" y1="5" x2="8" y2="5"/><line x1="4" y1="7" x2="7" y2="7"/>' };
+    const labels = { 'exec':'Generate executive summary','actions':'Priority actions this week','pip-justin':'Justin Fisher — PIP outline','pip-chris':'Chris Belz — PIP outline' };
+    btn.innerHTML = `<div class="ai-icon"><svg viewBox="0 0 12 12">${icons[type]}</svg></div>${labels[type]}`;
+  }
+}
+
+function renderMD(t) {
+  return t.replace(/^#{1,3} (.+)$/gm,'<h3>$1</h3>').replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>')
+    .replace(/^[\-\*] (.+)$/gm,'<li>$1</li>').replace(/(<li>.*<\/li>\n?)+/g,m=>`<ul>${m}</ul>`)
+    .replace(/\n\n/g,'</p><p>').replace(/^(?!<[hup])/gm,'').replace(/^(.+)$/gm,m=>m.startsWith('<')?m:`<p>${m}</p>`).replace(/<p><\/p>/g,'');
+}
+
+function closeModal(e) { if (!e||e.target===document.getElementById('modalBackdrop')) document.getElementById('modalBackdrop').classList.add('hidden'); }
+function copyModal() {
+  navigator.clipboard.writeText(document.getElementById('modalBody').innerText).then(()=>{
+    const btn=document.querySelector('.btn-sec'); const o=btn.textContent; btn.textContent='Copied!'; setTimeout(()=>btn.textContent=o,1800);
+  });
+}
+
+// ── EXPORT ───────────────────────────────────────────────────
+function exportPDF() {
+  const ts = new Date().toLocaleString('en-US',{month:'long',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'});
+  document.getElementById('printTimestamp').textContent = 'Exported ' + ts;
+  setTimeout(()=>window.print(), 150);
+}
+</script>
+</body>
+</html>
