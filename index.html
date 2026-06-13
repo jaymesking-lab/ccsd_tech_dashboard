@@ -253,7 +253,7 @@
 // ── CONFIGURATION ────────────────────────────────────────────
 // Paste your Apps Script Web App URL here after deploying.
 // Leave as-is to use the built-in fallback data (good for testing).
-const APPS_SCRIPT_URL = https://script.google.com/macros/s/AKfycbxQC2qLRfcgQ16NyTJpvprEoDLEN7CQDZHRSpIZWAI0s5F1SnBnI5OEL_81tjD62GAi/exec;
+const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzSkinObh1gipDF24JWlFnZcPPUkX01C2r-UCJpKCFw-Y_8vK1DviFW5d5IijZOIAQ/exec';
 
 // ── TECH CONFIG (display metadata, not data) ─────────────────
 const TECH_META = {
@@ -324,7 +324,7 @@ window.addEventListener('DOMContentLoaded', () => {
   loadData();
 });
 
-async function loadData() {
+function loadData() {
   const configured = APPS_SCRIPT_URL && APPS_SCRIPT_URL !== 'PASTE_YOUR_APPS_SCRIPT_URL_HERE';
 
   // No URL set — skip network entirely, load fallback immediately
@@ -333,22 +333,35 @@ async function loadData() {
     return;
   }
 
-  // URL is set — try live fetch with 8-second timeout
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 8000);
-  try {
-    const res = await fetch(APPS_SCRIPT_URL, { signal: controller.signal });
-    clearTimeout(timer);
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    const json = await res.json();
-    initDashboard(json, false);
-  } catch(err) {
-    clearTimeout(timer);
-    const msg = err.name === 'AbortError' ? 'Request timed out (8 s)' : err.message;
-    console.warn('Live fetch failed:', msg, '— falling back to sample data.');
+  // Use JSONP to bypass CORS — works from any origin including GitHub Pages
+  const callbackName = 'dashboardCallback_' + Date.now();
+  const timeoutId = setTimeout(() => {
+    if (window[callbackName]) {
+      delete window[callbackName];
+      console.warn('JSONP timed out — falling back to sample data.');
+      initDashboard(FALLBACK, true);
+      showFetchWarning('Request timed out (8 s)');
+    }
+  }, 8000);
+
+  window[callbackName] = function(data) {
+    clearTimeout(timeoutId);
+    delete window[callbackName];
+    document.getElementById('jsonpScript') && document.getElementById('jsonpScript').remove();
+    initDashboard(data, false);
+  };
+
+  const script = document.createElement('script');
+  script.id  = 'jsonpScript';
+  script.src = APPS_SCRIPT_URL + '?callback=' + callbackName;
+  script.onerror = function() {
+    clearTimeout(timeoutId);
+    delete window[callbackName];
+    console.warn('JSONP script load failed — falling back to sample data.');
     initDashboard(FALLBACK, true);
-    showFetchWarning(msg);
-  }
+    showFetchWarning('Failed to load Apps Script');
+  };
+  document.head.appendChild(script);
 }
 
 function showFetchWarning(msg) {
